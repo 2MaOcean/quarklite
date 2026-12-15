@@ -14,6 +14,7 @@ import '../../widgets/file_icon.dart';
 import '../../widgets/file_list_anim.dart';
 import '../../widgets/miuix_common.dart';
 import '../../widgets/netdisk_logo.dart';
+import '../login/webview_login_page.dart';
 import 'baidu_move_target_page.dart';
 
 /// 百度网盘文件浏览页（实验性）：面包屑导航 + 多选下载 + 文件管理操作。
@@ -124,6 +125,49 @@ class _BaiduDrivePageState extends State<BaiduDrivePage> {
   // ---------------- 登录 ----------------
 
   Future<void> _login() async {
+    // 推荐网页登录（手机号+密码 / 短信验证码 / 扫码），Cookie 手动粘贴作为备选
+    final choice = await MiuixActionSheet.show<String>(
+      context,
+      title: '百度网盘登录',
+      actions: [
+        (
+          icon: Icons.web_rounded,
+          text: '网页登录（手机号 / 密码 / 验证码）',
+          value: 'web',
+          color: null,
+        ),
+        (
+          icon: Icons.key_rounded,
+          text: '手动粘贴 Cookie',
+          value: 'cookie',
+          color: null,
+        ),
+      ],
+    );
+    if (choice == 'web') {
+      final cookie = await Navigator.of(context).push<String>(
+        MaterialPageRoute(
+          builder: (_) => WebviewLoginPage(
+            title: '百度网盘登录',
+            url: 'https://pan.baidu.com/',
+            successUrlPrefix: 'https://pan.baidu.com/disk',
+            isCookieValid: (c) => c.contains('BDUSS'),
+            cookieDomains: ['pan.baidu.com'],
+          ),
+        ),
+      );
+      if (cookie == null || cookie.trim().isEmpty) return;
+      final err = await _state.login(cookie.trim());
+      if (!mounted) return;
+      if (err != null) {
+        _toast('登录失败：$err');
+        return;
+      }
+      _toast('登录成功');
+      _load();
+      return;
+    }
+    if (choice != 'cookie') return;
     final cookie = await miuixInputDialog(
       context,
       title: '百度网盘 Cookie 登录',
@@ -458,8 +502,9 @@ class _BaiduDrivePageState extends State<BaiduDrivePage> {
           Padding(
             padding: const EdgeInsets.symmetric(horizontal: 32),
             child: MiuixText(
-              '在浏览器登录 pan.baidu.com 后，把 Cookie（至少含 BDUSS）'
-              '粘贴进来即可。\n下载走 Gopeed 多线程，非会员账号有速度上限。',
+              '点下方按钮在 App 内登录百度网盘（手机号+密码 / 短信验证码 / '
+              '扫码均可），登录后自动获取 Cookie。\n下载走 Gopeed 多线程，'
+              '非会员账号有速度上限。',
               textAlign: TextAlign.center,
               color: colors.onSurfaceSecondary,
               fontSize: 12,
@@ -470,7 +515,7 @@ class _BaiduDrivePageState extends State<BaiduDrivePage> {
             onPressed: _login,
             child: const Padding(
               padding: EdgeInsets.symmetric(horizontal: 12, vertical: 4),
-              child: MiuixText('粘贴 Cookie 登录'),
+              child: MiuixText('登录百度网盘'),
             ),
           ),
         ],

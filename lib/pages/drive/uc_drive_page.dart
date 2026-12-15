@@ -15,6 +15,7 @@ import '../../widgets/file_icon.dart';
 import '../../widgets/file_list_anim.dart';
 import '../../widgets/miuix_common.dart';
 import '../../widgets/netdisk_logo.dart';
+import '../login/uc_login_page.dart';
 import 'move_target_page.dart';
 
 /// UC 网盘文件浏览页（实验性）：面包屑导航 + 多选下载 + 文件管理操作。
@@ -116,21 +117,10 @@ class _UcDrivePageState extends State<UcDrivePage> {
   // ---------------- 登录 ----------------
 
   Future<void> _login() async {
-    final cookie = await miuixInputDialog(
-      context,
-      title: 'UC 网盘 Cookie 登录',
-      hint: '粘贴浏览器登录 pan.uc.cn 后的 Cookie',
-      confirmText: '登录',
+    final ok = await Navigator.of(context).push<bool>(
+      MaterialPageRoute(builder: (_) => const UcLoginPage()),
     );
-    if (cookie == null || cookie.trim().isEmpty) return;
-    final err = await _state.login(cookie.trim());
-    if (!mounted) return;
-    if (err != null) {
-      _toast('登录失败：$err\n请确认 Cookie 来自已登录的 pan.uc.cn');
-      return;
-    }
-    _toast('登录成功');
-    _load();
+    if (ok == true && mounted) _load();
   }
 
   // ---------------- 搜索 ----------------
@@ -452,8 +442,8 @@ class _UcDrivePageState extends State<UcDrivePage> {
           Padding(
             padding: const EdgeInsets.symmetric(horizontal: 32),
             child: MiuixText(
-              '在电脑或手机浏览器登录 pan.uc.cn 后，'
-              '把 Cookie 粘贴进来即可使用。\n接口与夸克同族，'
+              '点下方按钮在 App 内登录 UC 网盘（手机号+密码 / 短信验证码 / '
+              '扫码均可），登录后自动获取 Cookie。\n接口与夸克同族，'
               '若遇到异常请反馈。',
               textAlign: TextAlign.center,
               color: colors.onSurfaceSecondary,
@@ -465,7 +455,7 @@ class _UcDrivePageState extends State<UcDrivePage> {
             onPressed: _login,
             child: const Padding(
               padding: EdgeInsets.symmetric(horizontal: 12, vertical: 4),
-              child: MiuixText('粘贴 Cookie 登录'),
+              child: MiuixText('登录 UC 网盘（扫码/网页/Cookie）'),
             ),
           ),
         ],

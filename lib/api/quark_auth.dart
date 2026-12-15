@@ -8,7 +8,20 @@ import '../utils/types.dart';
 import 'quark_client.dart';
 
 class QuarkQrLogin {
-  static const _base = 'https://uop.quark.cn/cas/ajax';
+  /// CAS 接口基址（UC 网盘为 https://uop.uc.cn/cas/ajax）
+  final String _base;
+
+  /// client_id（夸克 532；UC 用 532 或 1000 视实际接口而定）
+  final String _clientId;
+
+  /// 扫码认证域名（夸克 su.quark.cn；UC su.uc.cn）
+  final String _authDomain;
+
+  /// 换取 Cookie 的网盘域名
+  final String _panHost;
+
+  /// 换 Cookie 接口的用户代理/Referer 基址
+  final String _referer;
 
   final Dio _dio = Dio(BaseOptions(
     connectTimeout: const Duration(seconds: 15),
@@ -17,18 +30,30 @@ class QuarkQrLogin {
 
   String? _token;
 
+  QuarkQrLogin({
+    String base = 'https://uop.quark.cn/cas/ajax',
+    String clientId = '532',
+    String authDomain = 'https://su.quark.cn/4_eMHBJ',
+    String panHost = 'https://pan.quark.cn',
+    String referer = 'https://pan.quark.cn/',
+  })  : _base = base,
+        _clientId = clientId,
+        _authDomain = authDomain,
+        _panHost = panHost,
+        _referer = referer;
+
   Map<String, dynamic> _headers() => {
         'Accept': 'application/json, text/plain, */*',
         'Content-Type': 'application/json',
         'User-Agent': QuarkClient.uaPc,
-        'Referer': 'https://pan.quark.cn/',
+        'Referer': _referer,
       };
 
   /// 获取二维码（返回二维码 URL）
   Future<String> fetchQrUrl() async {
     final requestId = _uuid();
     final resp = await _dio.get('$_base/getTokenForQrcodeLogin',
-        queryParameters: {'client_id': '532', 'v': '1.2', 'request_id': requestId},
+        queryParameters: {'client_id': _clientId, 'v': '1.2', 'request_id': requestId},
         options: Options(headers: _headers(), validateStatus: (_) => true));
     final body = _decode(resp);
     final members = body['data']?['members'];
@@ -39,7 +64,7 @@ class QuarkQrLogin {
     _token = token;
     final params = {
       'token': token,
-      'client_id': '532',
+      'client_id': _clientId,
       'ssb': 'weblogin',
       'uc_param_str': '',
       'uc_biz_str': 'S:custom|OPT:SAREA@0|OPT:IMMERSIVE@1|OPT:BACK_BTN_STYLE@0',
@@ -47,7 +72,7 @@ class QuarkQrLogin {
     final qs = params.entries
         .map((e) => '${Uri.encodeComponent(e.key)}=${Uri.encodeComponent(e.value)}')
         .join('&');
-    return 'https://su.quark.cn/4_eMHBJ?$qs';
+    return '$_authDomain?$qs';
   }
 
   /// 轮询扫码结果，成功后返回 cookie 字符串，未扫码时返回 null
@@ -57,7 +82,7 @@ class QuarkQrLogin {
     final requestId = _uuid();
     final resp = await _dio.get('$_base/getServiceTicketByQrcodeToken',
         queryParameters: {
-          'client_id': '532',
+          'client_id': _clientId,
           'v': '1.2',
           'token': token,
           'request_id': requestId,
@@ -82,11 +107,11 @@ class QuarkQrLogin {
       receiveTimeout: const Duration(seconds: 15),
       followRedirects: true,
     ));
-    final resp = await dio.get('https://pan.quark.cn/account/info',
+    final resp = await dio.get('$_panHost/account/info',
         queryParameters: {'st': ticket, 'lw': 'scan'},
         options: Options(headers: {
           'User-Agent': QuarkClient.uaPc,
-          'Referer': 'https://pan.quark.cn/',
+          'Referer': _referer,
         }, validateStatus: (_) => true));
     final setCookies = resp.headers['set-cookie'] ?? [];
     final entries = <String, String>{};
